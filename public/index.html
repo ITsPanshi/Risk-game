@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>Territory Conquest</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/socket.io/socket.io.js" defer></script>
+  <script src="/map-data.js" defer></script>
+  <script src="/app.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="/" aria-label="Territory Conquest home">
+        <span class="brand-mark">◆</span>
+        <span>TERRITORY <strong>CONQUEST</strong></span>
+      </a>
+      <div class="topbar-actions">
+        <span id="connectionBadge" class="connection-badge offline"><i></i> Offline</span>
+        <button id="soundToggle" class="icon-button" type="button" aria-pressed="true">Sound: on</button>
+        <button id="leaveButton" class="text-button" type="button" hidden>Leave room</button>
+      </div>
+    </header>
+
+    <main>
+      <section id="menuScreen" class="screen menu-screen">
+        <div class="hero-copy">
+          <p class="eyebrow">A PRIVATE-WORLD STRATEGY GAME</p>
+          <h1>Claim the map.<br><span>Break the alliance.</span></h1>
+          <p class="hero-description">Raise armies, seize borders, and outmaneuver your rivals in a real-time turn-based conquest for 2–6 players.</p>
+          <div class="feature-row">
+            <span>42 territories</span><span>6 regions</span><span>Private rooms</span>
+          </div>
+        </div>
+        <div class="menu-card panel">
+          <div class="card-heading">
+            <p class="eyebrow">COMMAND DECK</p>
+            <h2>Enter the conquest</h2>
+            <p>Choose a callsign, then create a room or join your friends.</p>
+          </div>
+          <label class="field-label" for="playerName">Your callsign</label>
+          <input id="playerName" class="text-input" maxlength="24" autocomplete="nickname" placeholder="e.g. Commander Nova">
+          <button id="createRoomButton" class="primary-button full-width" type="button">Create private room <span>→</span></button>
+          <div class="divider"><span>OR JOIN WITH A CODE</span></div>
+          <form id="joinForm" class="join-form">
+            <input id="roomCodeInput" class="text-input code-input" maxlength="5" autocomplete="off" placeholder="ROOM CODE" aria-label="Room code">
+            <button class="secondary-button" type="submit">Join room</button>
+          </form>
+          <p class="fine-print">No account needed. Keep your room code private.</p>
+        </div>
+        <div class="menu-footer panel">
+          <div><strong>01</strong><span>Deploy reinforcements</span></div>
+          <div><strong>02</strong><span>Attack adjacent borders</span></div>
+          <div><strong>03</strong><span>Fortify and eliminate</span></div>
+        </div>
+      </section>
+
+      <section id="lobbyScreen" class="screen" hidden>
+        <div class="lobby-heading">
+          <div>
+            <p class="eyebrow">PRIVATE ROOM</p>
+            <h1>War room <span id="roomCodeLabel" class="code-label"></span></h1>
+            <p>Share the code with your rivals. The host starts when everyone is ready.</p>
+          </div>
+          <button id="copyCodeButton" class="secondary-button" type="button">Copy invite code</button>
+        </div>
+        <div class="lobby-grid">
+          <div class="panel lobby-players">
+            <div class="section-heading"><h2>Players</h2><span id="lobbyPlayerCount"></span></div>
+            <ul id="lobbyPlayers" class="player-list"></ul>
+          </div>
+          <div class="panel briefing-card">
+            <p class="eyebrow">MISSION BRIEFING</p>
+            <h2>How to conquer</h2>
+            <ol class="briefing-list">
+              <li><span>01</span><div><strong>Reinforce</strong><p>Place earned armies on lands you own.</p></div></li>
+              <li><span>02</span><div><strong>Attack</strong><p>Roll dice against adjacent enemy territories.</p></div></li>
+              <li><span>03</span><div><strong>Fortify</strong><p>Move armies through your connected borders.</p></div></li>
+            </ol>
+            <div class="region-legend" id="lobbyRegions"></div>
+            <button id="startGameButton" class="primary-button full-width" type="button">Start conquest <span>→</span></button>
+            <p id="hostHint" class="fine-print"></p>
+          </div>
+        </div>
+      </section>
+
+      <section id="gameScreen" class="screen" hidden>
+        <div class="game-toolbar">
+          <div class="turn-indicator">
+            <span id="turnDot" class="turn-dot"></span>
+            <div><p class="eyebrow">CURRENT TURN</p><h2 id="turnPlayerLabel">—</h2></div>
+            <span id="phaseBadge" class="phase-badge">Reinforcement</span>
+          </div>
+          <div class="toolbar-actions">
+            <span id="turnCounter" class="muted"></span>
+            <button id="endTurnButton" class="primary-button" type="button">End reinforcement</button>
+          </div>
+        </div>
+
+        <div class="game-layout">
+          <aside class="panel players-panel">
+            <div class="section-heading"><h2>Players</h2><span id="gamePlayerCount"></span></div>
+            <ul id="gamePlayers" class="player-list compact"></ul>
+            <div class="section-heading regions-heading"><h2>Region bonuses</h2></div>
+            <div id="regionProgress" class="region-progress"></div>
+          </aside>
+
+          <section class="panel map-panel">
+            <div class="map-heading">
+              <div><p class="eyebrow">THE CONTESTED WORLD</p><h2>Select a territory</h2></div>
+              <span id="mapHint" class="map-hint">Hover for intelligence</span>
+            </div>
+            <div class="map-wrap">
+              <svg id="worldMap" viewBox="0 0 1200 820" role="group" aria-label="Interactive territory map"></svg>
+            </div>
+            <div id="selectionInfo" class="selection-info"><span class="muted">Select a territory to inspect its owner, armies, and borders.</span></div>
+          </section>
+
+          <aside class="panel orders-panel">
+            <p class="eyebrow">COMMAND ORDERS</p>
+            <h2 id="ordersTitle">Reinforcement</h2>
+            <p id="turnMessage" class="turn-message"></p>
+            <div class="phase-steps" aria-label="Turn phases">
+              <span data-phase="reinforcement">01 Deploy</span>
+              <span data-phase="attack">02 Attack</span>
+              <span data-phase="fortify">03 Fortify</span>
+            </div>
+            <label id="armyAmountLabel" class="field-label" for="armyAmount">Armies to place</label>
+            <input id="armyAmount" class="text-input amount-input" type="number" min="1" step="1" value="1">
+            <button id="primaryActionButton" class="primary-button full-width" type="button" disabled>Place armies</button>
+            <button id="clearSelectionButton" class="text-button full-width" type="button">Clear selection</button>
+            <div class="orders-help">
+              <p><strong>Reinforcement</strong> Select one of your territories, choose an amount, and place your armies.</p>
+              <p><strong>Attack</strong> Select your territory, then a highlighted adjacent enemy. Dice are rolled by the server.</p>
+              <p><strong>Fortify</strong> Select your source, then a highlighted adjacent friendly territory.</p>
+            </div>
+          </aside>
+        </div>
+
+        <div class="bottom-grid">
+          <section class="panel log-panel">
+            <div class="section-heading"><h2>Battle log</h2><span class="muted">Latest orders first</span></div>
+            <ol id="battleLog" class="battle-log"></ol>
+          </section>
+          <section class="panel intel-panel">
+            <p class="eyebrow">FIELD INTELLIGENCE</p>
+            <h2>Know your borders</h2>
+            <p>Control an entire region to earn its bonus armies at the start of every turn. A territory must have more than one army to attack, and every move must leave one behind.</p>
+            <div class="dice-key"><span>⚔</span><p><strong>Fair dice</strong> Attacker rolls up to 3 dice. Defender rolls up to 2. Ties favor the defender.</p></div>
+          </section>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <div id="victoryOverlay" class="overlay" hidden>
+    <div class="victory-card panel">
+      <p class="eyebrow">CONQUEST COMPLETE</p>
+      <div class="victory-emblem">♛</div>
+      <h1 id="winnerLabel">Victory</h1>
+      <p id="winnerDescription"></p>
+      <div class="victory-actions">
+        <button id="returnLobbyButton" class="secondary-button" type="button">Return to lobby</button>
+        <button id="playAgainButton" class="primary-button" type="button">Play again</button>
+      </div>
+      <p id="playAgainHint" class="fine-print"></p>
+    </div>
+  </div>
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+</body>
+</html>
