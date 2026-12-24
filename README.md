@@ -73,7 +73,7 @@ For a production internet deployment, add HTTPS at the provider or reverse proxy
 
 ## Tests performed
 
-`npm test` runs 9 tests covering:
+`npm test` runs 10 tests covering:
 
 1. Two clients creating and joining a room over Socket.IO.
 2. A six-player room, even territory deal, distinct colors, and overflow rejection.
@@ -85,6 +85,7 @@ For a production internet deployment, add HTTPS at the provider or reverse proxy
 8. Turn-phase ordering and rejection of actions during another player's turn.
 9. Disconnect, turn skipping, token validation, and reconnection.
 10. Elimination, victory, return to lobby, and a fresh match.
+11. HTTP health checks, static client assets, Socket.IO client delivery, and private source-file rejection.
 
 Also run syntax checks with:
 
